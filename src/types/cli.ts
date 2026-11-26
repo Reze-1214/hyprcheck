@@ -1,4 +1,4 @@
-import type { Severity } from "./diagnostic";
+import type { RuleId, Severity } from "./diagnostic";
 
 export type CliSubcommand = "check" | "binds" | "tree" | "export" | "help" | "version";
 
@@ -9,6 +9,7 @@ export interface CheckOptions {
   config: string;
   strict: boolean;
   severity: Severity;
+  ignore: RuleId[];
   json: boolean;
   noColor: boolean;
 }

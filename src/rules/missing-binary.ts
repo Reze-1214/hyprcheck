@@ -1,6 +1,6 @@
 import {
   createBinaryChecker,
-  extractBinary,
+  extractBinaries,
   type BinaryCheckOptions,
 } from "../core/command-extract";
 import type { ResolvedExec } from "../core/resolver";
@@ -13,23 +13,21 @@ function checkCommandTarget(
   isAvailable: (target: string) => boolean,
   diagnostics: Diagnostic[],
 ): void {
-  const target = extractBinary(command);
-  if (target === null) {
-    return;
-  }
+  const targets = extractBinaries(command);
+  for (const target of targets) {
+    if (!isAvailable(target)) {
+      const detail = target.includes("/")
+        ? `Executable "${target}" not found or not executable`
+        : `Executable "${target}" not found in $PATH`;
 
-  if (!isAvailable(target)) {
-    const detail = target.includes("/")
-      ? `Executable "${target}" not found or not executable`
-      : `Executable "${target}" not found in $PATH`;
-
-    diagnostics.push({
-      ruleId: "W001",
-      ruleName: "missing-binary",
-      severity: "warn",
-      message: detail,
-      loc,
-    });
+      diagnostics.push({
+        ruleId: "W001",
+        ruleName: "missing-binary",
+        severity: "warn",
+        message: detail,
+        loc,
+      });
+    }
   }
 }
 

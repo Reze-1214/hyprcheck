@@ -144,4 +144,20 @@ describe("parseHyprConfig", () => {
     expect(parsed.suppressionsByLine.get(3)?.has("W001")).toBe(true);
     expect(parsed.suppressionsByLine.get(6)?.has("E003")).toBe(true);
   });
+
+  test("handles quoted source paths and empty submap reset", () => {
+    const input = [
+      'source = "./binds.conf"',
+      "submap = resize",
+      "submap =",
+    ].join("\n");
+
+    const parsed = parseHyprConfig(input, "/tmp/test.conf");
+    expect(parsed.nodes[0]).toMatchObject({
+      kind: "source",
+      pattern: "./binds.conf",
+    });
+    expect(parsed.nodes[1]).toMatchObject({ kind: "submap", name: "resize" });
+    expect(parsed.nodes[2]).toMatchObject({ kind: "submap", name: "reset" });
+  });
 });

@@ -154,8 +154,22 @@ describe("CLI subcommands & exit codes", () => {
     expect(captureCli(["unknown-cmd"]).code).toBe(2);
     expect(captureCli(["check", "--bad-flag"]).code).toBe(2);
     expect(captureCli(["check", "--severity", "critical"]).code).toBe(2);
+    expect(captureCli(["check", "--ignore", "Z999"]).code).toBe(2);
     expect(captureCli(["check", "-c", "/nonexistent/hyprland.conf"]).code).toBe(2);
     expect(captureCli(["--help"]).code).toBe(0);
     expect(captureCli(["--version"]).code).toBe(0);
+  });
+
+  test("check --ignore suppresses specified rules", () => {
+    const res = captureCli([
+      "check",
+      "--ignore",
+      "W002",
+      "--strict",
+      "-c",
+      path.join(FIXTURES_DIR, "submaps", "hyprland.conf"),
+    ]);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("OK  No issues found.");
   });
 });

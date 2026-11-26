@@ -57,6 +57,7 @@ Flags:
 - `-c, --config <path>`: Entry config file (default: `~/.config/hypr/hyprland.conf`)
 - `--strict`: Exit with code `1` when warnings are present
 - `--severity <error|warn>`: Minimum diagnostic severity to output (default: `warn`)
+- `--ignore <rules>`: Comma-separated rule IDs to suppress (e.g. `W001,W004`)
 - `--json`: Machine-readable JSON output
 - `--no-color`: Disable ANSI colors (also respects `NO_COLOR` and non-TTY stdout)
 

@@ -10,6 +10,7 @@ import {
   shortenHome,
   type PathResolutionOptions,
 } from "../utils/path";
+import { expandKnownVars } from "./normalizer";
 import { parseHyprConfig, type ParsedFile } from "./parser";
 
 export class EntryFileNotFoundError extends Error {
@@ -108,6 +109,7 @@ export function loadConfigGraph(
   const sourceExpansions = new Map<string, string[]>();
   const diagnostics: Diagnostic[] = [];
   const activeStack: string[] = [];
+  const knownVars = new Map<string, string>();
 
   function visitFile(canonicalFile: string): SourceTreeNode {
     let parsed = parsedFiles.get(canonicalFile);
@@ -122,12 +124,17 @@ export function loadConfigGraph(
 
     try {
       for (const node of parsed.nodes) {
+        if (node.kind === "var") {
+          knownVars.set(node.name, expandKnownVars(node.value, knownVars));
+          continue;
+        }
         if (node.kind !== "source") {
           continue;
         }
 
+        const expandedPattern = expandKnownVars(node.pattern, knownVars);
         const resolvedTarget = resolveSourcePath(
-          node.pattern,
+          expandedPattern,
           canonicalFile,
           options,
         );

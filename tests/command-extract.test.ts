@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
   createBinaryChecker,
+  extractBinaries,
   extractBinary,
 } from "../src/core/command-extract";
 
@@ -25,6 +26,18 @@ describe("extractBinary", () => {
     expect(extractBinary("cd /tmp && ls")).toBeNull();
     expect(extractBinary("(sleep 1 && kitty)")).toBeNull();
     expect(extractBinary("$BROWSER")).toBeNull();
+  });
+
+  test("extractBinaries extracts all executables across pipelines and chains", () => {
+    expect(extractBinaries("pkill rofi || rofi -show drun")).toEqual([
+      "pkill",
+      "rofi",
+    ]);
+    expect(extractBinaries('grim -g "$(slurp)" - | wl-copy')).toEqual([
+      "grim",
+      "wl-copy",
+    ]);
+    expect(extractBinaries("waybar >/dev/null 2>&1 &")).toEqual(["waybar"]);
   });
 });
 

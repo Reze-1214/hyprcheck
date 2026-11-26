@@ -79,10 +79,13 @@ export function runCli(argv: string[], io?: CliIo): number {
     const result = analyzeConfig(opts.config, analyzeOpts);
 
     if (opts.command === "check") {
-      const visibleDiagnostics =
-        opts.severity === "error"
-          ? result.diagnostics.filter((d) => d.severity === "error")
-          : result.diagnostics;
+      const ignored = new Set(opts.ignore);
+      const visibleDiagnostics = result.diagnostics.filter((d) => {
+        if (ignored.has(d.ruleId)) {
+          return false;
+        }
+        return opts.severity === "error" ? d.severity === "error" : true;
+      });
 
       if (opts.json) {
         out(formatCheckJson(result, visibleDiagnostics));

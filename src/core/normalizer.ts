@@ -50,6 +50,43 @@ function isDigit(ch: string): boolean {
   return ch >= "0" && ch <= "9";
 }
 
+export function expandKnownVars(input: string, vars: Map<string, string>): string {
+  if (!input.includes("$") || vars.size === 0) {
+    return input;
+  }
+
+  let result = "";
+  let i = 0;
+
+  while (i < input.length) {
+    const ch = input.charAt(i);
+    if (ch !== "$") {
+      result += ch;
+      i += 1;
+      continue;
+    }
+
+    const next = input.charAt(i + 1);
+    if (!isIdentStart(next)) {
+      result += ch;
+      i += 1;
+      continue;
+    }
+
+    let end = i + 2;
+    while (end < input.length && isIdentPart(input.charAt(end))) {
+      end += 1;
+    }
+
+    const name = input.slice(i + 1, end);
+    const val = vars.get(name);
+    result += val !== undefined ? val : `$${name}`;
+    i = end;
+  }
+
+  return result;
+}
+
 /**
  * Expands Hyprland `$var` references via token scanning to prevent prefix collisions,
  * while ignoring shell syntax (`$1`, `$(...)`, `${...}`) and process.env names in exec.

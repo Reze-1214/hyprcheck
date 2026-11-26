@@ -7,10 +7,15 @@ import type {
   ExportOptions,
   TreeOptions,
 } from "../types/cli";
-import type { Severity } from "../types/diagnostic";
+import type { RuleId, Severity } from "../types/diagnostic";
 
 export const HYPRLINT_VERSION = "0.1.0";
 export const DEFAULT_CONFIG_PATH = "~/.config/hypr/hyprland.conf";
+
+const VALID_RULE_IDS: readonly RuleId[] = [
+  "E001", "E002", "E003", "E004",
+  "W001", "W002", "W003", "W004",
+];
 
 export class CliUsageError extends Error {
   constructor(message: string) {
@@ -38,6 +43,7 @@ Common options:
 check options:
   --strict                 Exit with code 1 when warnings are present
   --severity <error|warn>  Minimum severity to display (default: warn)
+  --ignore <rules>         Comma-separated rule IDs to suppress (e.g. W001,W004)
   --json                   Output diagnostics as JSON
   --no-color               Disable ANSI colors
 
@@ -72,11 +78,31 @@ function runParseArgs<T extends Record<string, { type: "string" | "boolean"; sho
   }
 }
 
+function parseIgnoreList(raw: string | undefined): RuleId[] {
+  if (raw === undefined || raw.trim().length === 0) {
+    return [];
+  }
+  const rules: RuleId[] = [];
+  for (const part of raw.split(",")) {
+    const id = part.trim().toUpperCase();
+    if (id.length === 0) {
+      continue;
+    }
+    const matched = VALID_RULE_IDS.find((rule) => rule === id);
+    if (matched === undefined) {
+      throw new CliUsageError(`Unknown rule ID "${part.trim()}" in --ignore.`);
+    }
+    rules.push(matched);
+  }
+  return rules;
+}
+
 function parseCheck(args: string[]): CheckOptions | { command: "help" } {
   const { values } = runParseArgs(args, {
     config: { type: "string", short: "c" },
     strict: { type: "boolean" },
     severity: { type: "string" },
+    ignore: { type: "string" },
     json: { type: "boolean" },
     "no-color": { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -99,6 +125,7 @@ function parseCheck(args: string[]): CheckOptions | { command: "help" } {
     config: values.config ?? DEFAULT_CONFIG_PATH,
     strict: values.strict === true,
     severity,
+    ignore: parseIgnoreList(values.ignore),
     json: values.json === true,
     noColor: values["no-color"] === true,
   };

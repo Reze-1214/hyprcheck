@@ -74,6 +74,11 @@ export function resolveConfig(input: ResolveInput): ResolveResult {
   const execs: ResolvedExec[] = [];
   const diagnostics: Diagnostic[] = [];
   const env = input.env ?? process.env;
+  const sourceEnv: Record<string, string | undefined> = {
+    ...env,
+    HOME: env["HOME"] ?? "",
+    XDG_CONFIG_HOME: env["XDG_CONFIG_HOME"] ?? "",
+  };
   const expansions = input.sourceExpansions ?? new Map<string, string[]>();
   const activeStack = new Set<string>();
 
@@ -155,6 +160,14 @@ export function resolveConfig(input: ResolveInput): ResolveResult {
       for (const node of parsed.nodes) {
         switch (node.kind) {
           case "source": {
+            expandVariables(
+              node.pattern,
+              vars,
+              sourceEnv,
+              node.loc,
+              diagnostics,
+              false,
+            );
             const targets = expansions.get(sourceExpansionKey(node.loc)) ?? [];
             for (const target of targets) {
               walkFile(target);

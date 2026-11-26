@@ -26,7 +26,7 @@ const SHELL_BUILTINS = new Set([
   "cd", "export", "true", "false", "unset", "source", ".", "eval", "set",
   "exit", "return", "[", "[[", ":", "echo", "printf", "test", "wait",
   "shift", "read", "local", "readonly", "alias", "command", "type",
-  "if", "for", "while", "case",
+  "if", "then", "else", "elif", "fi", "for", "while", "do", "done", "case", "esac",
 ]);
 
 function stripLeadingWindowRules(command: string): string {
@@ -41,18 +41,29 @@ function stripLeadingWindowRules(command: string): string {
   return trimmed.slice(closeIdx + 1).trim();
 }
 
-function advanceEnvToken(tokens: string[], startIndex: number): number {
-  let idx = startIndex + 1;
+function advanceByList(
+  tokens: string[],
+  startIndex: number,
+  twoArgFlags: ReadonlySet<string>,
+  stopAtDashDash: boolean,
+): number {
+  if (stopAtDashDash) {
+    const dashIdx = tokens.indexOf("--", startIndex);
+    if (dashIdx !== -1) {
+      return dashIdx + 1;
+    }
+  }
+  let idx = startIndex;
   while (idx < tokens.length) {
     const tok = tokens[idx] ?? "";
     if (tok === "--") {
       return idx + 1;
     }
-    if (tok === "-u" || tok === "-C" || tok === "-S" || tok === "--unset") {
+    if (twoArgFlags.has(tok)) {
       idx += 2;
       continue;
     }
-    if (tok.startsWith("-") || ENV_ASSIGNMENT_PATTERN.test(tok)) {
+    if (tok.startsWith("-") || (!stopAtDashDash && ENV_ASSIGNMENT_PATTERN.test(tok))) {
       idx += 1;
       continue;
     }
@@ -61,27 +72,8 @@ function advanceEnvToken(tokens: string[], startIndex: number): number {
   return idx;
 }
 
-function advanceUwsmApp(tokens: string[], startIndex: number): number {
-  const dashDashIdx = tokens.indexOf("--", startIndex + 2);
-  if (dashDashIdx !== -1) {
-    return dashDashIdx + 1;
-  }
-
-  let idx = startIndex + 2;
-  while (idx < tokens.length) {
-    const tok = tokens[idx] ?? "";
-    if (tok === "-t" || tok === "-s" || tok === "-a" || tok === "-p") {
-      idx += 2;
-      continue;
-    }
-    if (tok.startsWith("-")) {
-      idx += 1;
-      continue;
-    }
-    break;
-  }
-  return idx;
-}
+const ENV_TWO_ARG_FLAGS = new Set(["-u", "-C", "-S", "--unset"]);
+const UWSM_TWO_ARG_FLAGS = new Set(["-t", "-s", "-a", "-p"]);
 
 /**
  * Extracts the target executable name or path from a Hyprland exec command string.
@@ -104,11 +96,11 @@ export function extractBinary(command: string): string | null {
       continue;
     }
     if (tok === "env") {
-      idx = advanceEnvToken(tokens, idx);
+      idx = advanceByList(tokens, idx + 1, ENV_TWO_ARG_FLAGS, false);
       continue;
     }
     if (tok === "uwsm" && tokens[idx + 1] === "app") {
-      idx = advanceUwsmApp(tokens, idx);
+      idx = advanceByList(tokens, idx + 2, UWSM_TWO_ARG_FLAGS, true);
       continue;
     }
     if (SIMPLE_WRAPPERS.has(tok)) {
@@ -129,6 +121,78 @@ export function extractBinary(command: string): string | null {
     return null;
   }
   return target;
+}
+
+function splitShellSegments(command: string): string[] {
+  const segments: string[] = [];
+  let start = 0;
+  let quote: "'" | '"' | null = null;
+  let i = 0;
+
+  const pushSeg = (end: number): void => {
+    const seg = command.slice(start, end).trim();
+    if (seg.length > 0) segments.push(seg);
+  };
+
+  while (i < command.length) {
+    const ch = command.charAt(i);
+    if (quote !== null) {
+      if (ch === "\\" && quote === '"') i += 2;
+      else {
+        if (ch === quote) quote = null;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (ch === "\\") {
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ";" || ch === "|") {
+      pushSeg(i);
+      i += ch === "|" && command.charAt(i + 1) === "|" ? 2 : 1;
+      start = i;
+      continue;
+    }
+
+    if (ch === "&" && command.charAt(i - 1) !== ">" && command.charAt(i - 1) !== "<") {
+      pushSeg(i);
+      i += command.charAt(i + 1) === "&" ? 2 : 1;
+      start = i;
+      continue;
+    }
+
+    i += 1;
+  }
+
+  pushSeg(command.length);
+  return segments;
+}
+
+/**
+ * Extracts all distinct executable targets across unquoted shell chains (`;`, `&&`, `||`, `|`, `&`).
+ */
+export function extractBinaries(command: string): string[] {
+  const cleaned = stripLeadingWindowRules(command);
+  const seen = new Set<string>();
+  const targets: string[] = [];
+
+  for (const segment of splitShellSegments(cleaned)) {
+    const bin = extractBinary(segment);
+    if (bin !== null && !seen.has(bin)) {
+      seen.add(bin);
+      targets.push(bin);
+    }
+  }
+
+  return targets;
 }
 
 function isExecutableFile(filePath: string): boolean {

@@ -22,6 +22,17 @@ export interface ParsedFile {
 const VAR_LHS_PATTERN = /^\$([A-Za-z_][A-Za-z0-9_]*)$/;
 const BIND_LHS_PATTERN = /^bind([lrenmtisdopcug]*)$/;
 
+function stripMatchingQuotes(value: string): string {
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    return value.slice(1, -1).trim();
+  }
+  return value;
+}
+
 function resolveBindTrigger(flags: string): BindTrigger {
   if (flags.includes("m")) {
     return "mouse";
@@ -151,16 +162,19 @@ export function parseHyprConfig(content: string, filePath: string): ParsedFile {
     }
 
     if (lhs === "source") {
-      if (rhs.length > 0) {
-        nodes.push({ kind: "source", pattern: rhs, loc });
+      const pattern = stripMatchingQuotes(rhs);
+      if (pattern.length > 0) {
+        nodes.push({ kind: "source", pattern, loc });
       }
       continue;
     }
 
     if (lhs === "submap") {
-      if (rhs.length > 0) {
-        nodes.push({ kind: "submap", name: rhs, loc });
-      }
+      nodes.push({
+        kind: "submap",
+        name: rhs.length > 0 ? rhs : "reset",
+        loc,
+      });
       continue;
     }
 
