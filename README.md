@@ -1,18 +1,24 @@
-# hyprlint
+# hyprcheck (`hyprlint`)
 
-Static analyzer and keybind inspector for modular Hyprland configurations. Built with Bun and strict TypeScript with zero runtime dependencies.
+Static analyzer and keybind inspector for modular Hyprland `.conf` configurations. Built with Bun and strict TypeScript with zero runtime dependencies.
 
-## Build
+- Detects broken or circular `source` chains, duplicate keybinds across files/submaps, unresolved variables, unused variables, unclosed submaps, and missing `exec` binaries.
+- Resolves variables and `unbind` directives sequentially from top to bottom, matching Hyprland evaluation order.
+- Exports active keybinds to terminal tables, JSON, or `KEYBINDS.md`.
 
-Requires Bun `>= 1.2`.
+## Install & Build
+
+Requires [Bun](https://bun.sh) `>= 1.2`.
 
 ```bash
+git clone https://github.com/Reze-1214/hyprcheck.git
+cd hyprcheck
 bun install
 bun build src/index.ts --compile --outfile dist/hyprlint
 install -Dm755 dist/hyprlint ~/.local/bin/hyprlint
 ```
 
-Run checks during development:
+Run typecheck and tests during development:
 
 ```bash
 bun x tsc --noEmit
@@ -29,6 +35,21 @@ Validate `source` graphs, variables, bind collisions, `submap` balance, and `exe
 hyprlint check
 hyprlint check -c ~/.config/hypr/hyprland.conf --strict
 hyprlint check --severity error --json
+```
+
+Example output (`examples/broken-hypr/hyprland.conf`):
+
+```text
+hyprlint v0.1.0  3 files · 7 binds · 2 vars · 17ms
+
+ERROR [E003] duplicate-bind
+  Conflict on SHIFT + SUPER + Q (submap: global, trigger: press)
+  ├─ examples/broken-hypr/binds.conf:6  bind = $mainMod SHIFT, Q, killactive
+  └─ examples/broken-hypr/binds.conf:7  bind = SUPER SHIFT, q, exec, wlogout
+
+WARN  [W001] missing-binary
+  Executable "rofi-wayland" not found in $PATH
+  └─ examples/broken-hypr/binds.conf:3  bind = $mainMod, D, exec, rofi-wayland -show drun
 ```
 
 Flags:
